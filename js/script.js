@@ -1,789 +1,244 @@
-// ===== GLOBAL VARIABLES =====
-let currentSection = 'home';
-let isScrolling = false;
-let theme = localStorage.getItem('theme') || 'light';
+/* iyinusa.com — interactions: theme, nav, hero map, product visuals, awards carousel, publications */
+(function(){
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.documentElement;
+  const $ = s => document.querySelector(s);
+  const css = n => getComputedStyle(root).getPropertyValue(n).trim();
 
-// ===== DOM ELEMENTS =====
-const elements = {
-  body: document.body,
-  sidebar: document.getElementById('sidebar'),
-  mainContent: document.getElementById('mainContent'),
-  themeToggle: document.getElementById('themeToggle'),
-  mobileMenuToggle: document.getElementById('mobileMenuToggle'),
-  loadingScreen: document.getElementById('loadingScreen'),
-  sections: document.querySelectorAll('.section'),
-  navLinks: document.querySelectorAll('.nav-link')
-};
-
-// ===== INITIALIZATION =====
-document.addEventListener('DOMContentLoaded', () => {
-  initializeApp();
-});
-
-function initializeApp() {
-  // Set initial theme
-  setTheme(theme);
-  
-  // Initialize event listeners
-  initializeEventListeners();
-  
-  // Initialize animations
-  initializeAnimations();
-  
-  // Initialize intersection observer
-  initializeIntersectionObserver();
-  
-  // Hide loading screen
-  setTimeout(() => {
-    elements.loadingScreen.classList.add('hidden');
-  }, 1500);
-  
-  // Initialize parallax effects
-  initializeParallax();
-  
-  // Initialize smooth scrolling
-  initializeSmoothScrolling();
-  
-  // Initialize carousel swipe functionality
-  setTimeout(initializeCarouselSwipe, 100);
-}
-
-// ===== EVENT LISTENERS =====
-function initializeEventListeners() {
-  // Theme toggle
-  elements.themeToggle?.addEventListener('click', toggleTheme);
-  
-  // Mobile menu toggle
-  elements.mobileMenuToggle?.addEventListener('click', toggleMobileMenu);
-  
-  // Navigation links
-  elements.navLinks.forEach(link => {
-    link.addEventListener('click', handleNavClick);
+  /* ---------- theme ---------- */
+  try { const saved = localStorage.getItem('iky-theme'); if (saved) root.setAttribute('data-theme', saved); } catch(e){}
+  const effective = () => root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  $('#themeBtn').addEventListener('click', () => {
+    const next = effective() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('iky-theme', next); } catch(e){}
   });
-  
-  // Close mobile menu when clicking outside
-  document.addEventListener('click', handleOutsideClick);
-  
-  // Scroll events
-  window.addEventListener('scroll', throttle(handleScroll, 16));
-  
-  // Resize events
-  window.addEventListener('resize', throttle(handleResize, 250));
-  
-  // CTA buttons
-  const ctaButtons = document.querySelectorAll('[data-section]');
-  ctaButtons.forEach(button => {
-    button.addEventListener('click', handleNavClick);
-  });
-  
-  // Keyboard navigation
-  document.addEventListener('keydown', handleKeyNavigation);
-}
+  const themeListeners = [];
+  const onTheme = fn => themeListeners.push(fn);
+  new MutationObserver(() => themeListeners.forEach(f => f())).observe(root, {attributes:true, attributeFilter:['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => themeListeners.forEach(f => f()));
 
-// ===== THEME MANAGEMENT =====
-function setTheme(newTheme) {
-  theme = newTheme;
-  elements.body.setAttribute('data-theme', theme);
-  localStorage.setItem('theme', theme);
-  
-  // Update theme toggle icon
-  if (elements.themeToggle) {
-    const icon = elements.themeToggle.querySelector('i');
-    icon.className = theme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
-  }
-}
+  /* ---------- nav ---------- */
+  const nav = $('#nav'), links = $('#links'), menuBtn = $('#menuBtn');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), {passive:true});
+  menuBtn.addEventListener('click', () => { const o = links.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', o); });
+  links.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { links.classList.remove('open'); menuBtn.setAttribute('aria-expanded', false); }));
+  const navMap = {}; links.querySelectorAll('a').forEach(a => navMap[a.getAttribute('href').slice(1)] = a);
+  const secObs = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { Object.values(navMap).forEach(a => a.classList.remove('active')); navMap[e.target.id] && navMap[e.target.id].classList.add('active'); }
+  }), {rootMargin:'-45% 0px -50% 0px'});
+  Object.keys(navMap).forEach(id => { const s = document.getElementById(id); s && secObs.observe(s); });
 
-function toggleTheme() {
-  const newTheme = theme === 'light' ? 'dark' : 'light';
-  setTheme(newTheme);
-  
-  // Add visual feedback
-  elements.themeToggle.style.transform = 'scale(0.8)';
-  setTimeout(() => {
-    elements.themeToggle.style.transform = 'scale(1)';
-  }, 150);
-}
-
-// ===== MOBILE MENU =====
-function toggleMobileMenu() {
-  elements.sidebar.classList.toggle('open');
-  
-  // Update mobile menu icon
-  const icon = elements.mobileMenuToggle.querySelector('i');
-  const isOpen = elements.sidebar.classList.contains('open');
-  icon.className = isOpen ? 'fas fa-times' : 'fas fa-bars';
-  
-  // Prevent body scroll when menu is open
-  elements.body.style.overflow = isOpen ? 'hidden' : '';
-}
-
-function closeMobileMenu() {
-  elements.sidebar.classList.remove('open');
-  const icon = elements.mobileMenuToggle.querySelector('i');
-  icon.className = 'fas fa-bars';
-  elements.body.style.overflow = '';
-}
-
-function handleOutsideClick(e) {
-  if (window.innerWidth <= 768) {
-    const isClickInSidebar = elements.sidebar.contains(e.target);
-    const isClickOnToggle = elements.mobileMenuToggle.contains(e.target);
-    
-    if (!isClickInSidebar && !isClickOnToggle && elements.sidebar.classList.contains('open')) {
-      closeMobileMenu();
-    }
-  }
-}
-
-// ===== NAVIGATION =====
-function handleNavClick(e) {
-  e.preventDefault();
-  
-  const targetSection = e.target.closest('[data-section]')?.getAttribute('data-section') ||
-                       e.target.getAttribute('data-section');
-  
-  if (targetSection) {
-    navigateToSection(targetSection);
-    
-    // Close mobile menu if open
-    if (window.innerWidth <= 768) {
-      closeMobileMenu();
-    }
-  }
-}
-
-function navigateToSection(sectionId) {
-  if (isScrolling || sectionId === currentSection) return;
-  
-  isScrolling = true;
-  currentSection = sectionId;
-  
-  // Update active nav link
-  updateActiveNavLink(sectionId);
-  
-  // Smooth scroll to section
-  const targetSection = document.getElementById(sectionId);
-  if (targetSection) {
-    targetSection.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start'
+  /* ---------- hero headline stagger ---------- */
+  const h1 = $('#heroTitle');
+  (function split(node){
+    [...node.childNodes].forEach(ch => {
+      if (ch.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        ch.textContent.split(/(\s+)/).forEach(t => {
+          if (!t) return;
+          if (/^\s+$/.test(t)) { frag.appendChild(document.createTextNode(t)); return; }
+          const s = document.createElement('span'); s.className = 'w'; s.textContent = t; frag.appendChild(s);
+        });
+        ch.replaceWith(frag);
+      } else if (ch.nodeType === 1) split(ch);
     });
-  }
-  
-  // Reset scrolling flag after animation
-  setTimeout(() => {
-    isScrolling = false;
-  }, 1000);
-}
+  })(h1);
+  h1.querySelectorAll('.w').forEach((w,i) => w.style.animationDelay = (0.12 + i*0.055) + 's');
 
-function updateActiveNavLink(sectionId) {
-  elements.navLinks.forEach(link => {
-    link.classList.remove('active');
-    if (link.getAttribute('data-section') === sectionId) {
-      link.classList.add('active');
+  /* ---------- hero system map (canvas) ---------- */
+  const cv = $('#map'), ctx = cv.getContext('2d');
+  const labels = ['CodeArchy','CogniPage','Mission Memory','Fanmoot','ImmerZive','AgenCross','Viapa','MCP','Gemini','Google ADK','Bedrock','FastAPI','Flutter','Rust','three.js','RAG','LandMappin','CoTaskAI','SoGent','AgenWork'];
+  const products = new Set(['CodeArchy','CogniPage','Mission Memory','Fanmoot','ImmerZive','AgenCross']);
+  let W=0,H=0,nodes=[],edges=[],pulses=[],mouse={x:-999,y:-999},colors={},running=true;
+  let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  function readColors(){ colors = {blue:css('--blue'), muted:css('--muted'), ink:css('--ink'), line:css('--line')}; }
+  function build(){
+    const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio||1, 2);
+    W = r.width; H = r.height; cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    seed = 7; nodes = [];
+    const mobile = W < 860;
+    const total = mobile ? 22 : 46;
+    const rel = el => { const b = el.getBoundingClientRect(); return {l:b.left-r.left, t:b.top-r.top, r:b.right-r.left, b:b.bottom-r.top}; };
+    const keepOut = [rel(document.querySelector('.hero .wrap > div')), rel(document.querySelector('.arch')), ...[...document.querySelectorAll('.float')].filter(f => f.offsetParent).map(rel)];
+    const blocked = (x,y,lab) => keepOut.some(k => x > k.l-24-(lab?120:0) && x < k.r+24 && y > k.t-24 && y < k.b+24) || (lab && x > W-130)
+      || (lab && nodes.some(n => n.label && Math.abs(n.bx - x) < 130 && Math.abs(n.by - y) < 34));
+    for (let i=0, tries=0; i<total && tries<4000; tries++){
+      const lab = i < labels.length && (!mobile || i < 10) ? labels[i] : null;
+      const x = (0.02 + rnd()*0.96)*W, y = (0.03 + rnd()*0.94)*H;
+      if (blocked(x,y,lab)) continue;
+      nodes.push({bx:x, by:y, x:0, y:0, ph:rnd()*6.28, sp:0.25+rnd()*0.5, amp:4+rnd()*8, label:lab, prod:lab && products.has(lab), r: lab ? (products.has(lab)?4:2.6) : 1.6});
+      i++;
     }
-  });
-}
-
-// ===== SCROLL HANDLING =====
-function handleScroll() {
-  // Update active section based on scroll position
-  if (!isScrolling) {
-    updateActiveSection();
-  }
-  
-  // Parallax effects
-  updateParallaxEffects();
-}
-
-function updateActiveSection() {
-  const scrollPosition = window.scrollY + window.innerHeight / 2;
-  
-  elements.sections.forEach(section => {
-    const sectionTop = section.offsetTop;
-    const sectionHeight = section.offsetHeight;
-    const sectionId = section.id;
-    
-    if (scrollPosition >= sectionTop && scrollPosition < sectionTop + sectionHeight) {
-      if (currentSection !== sectionId) {
-        currentSection = sectionId;
-        updateActiveNavLink(sectionId);
-        
-        // Trigger section animations
-        animateSection(section);
-      }
-    }
-  });
-}
-
-// ===== ANIMATIONS =====
-function initializeAnimations() {
-  // Animate profile image on load
-  const profileImg = document.getElementById('profileImg');
-  if (profileImg) {
-    profileImg.style.transform = 'scale(0)';
-    setTimeout(() => {
-      profileImg.style.transition = 'transform 0.5s ease-out';
-      profileImg.style.transform = 'scale(1)';
-    }, 500);
-  }
-  
-  // Animate navigation links
-  elements.navLinks.forEach((link, index) => {
-    link.style.opacity = '0';
-    link.style.transform = 'translateX(-20px)';
-    setTimeout(() => {
-      link.style.transition = 'all 0.3s ease-out';
-      link.style.opacity = '1';
-      link.style.transform = 'translateX(0)';
-    }, 200 + index * 100);
-  });
-}
-
-function animateSection(section) {
-  if (!section.classList.contains('animated')) {
-    section.classList.add('animated');
-    
-    // Animate section elements
-    const elements = section.querySelectorAll('.timeline-item, .project-card, .education-item, .stat-item');
-    elements.forEach((element, index) => {
-      element.style.opacity = '0';
-      element.style.transform = 'translateY(30px)';
-      setTimeout(() => {
-        element.style.transition = 'all 0.6s ease-out';
-        element.style.opacity = '1';
-        element.style.transform = 'translateY(0)';
-      }, index * 200);
+    edges = [];
+    nodes.forEach((n,i) => {
+      const d = nodes.map((m,j) => [j, (m.bx-n.bx)**2 + (m.by-n.by)**2]).filter(a => a[0]!==i).sort((a,b)=>a[1]-b[1]).slice(0,2);
+      d.forEach(([j]) => { if (!edges.some(e => (e[0]===j&&e[1]===i))) edges.push([i,j]); });
     });
+    pulses = Array.from({length: mobile?4:9}, () => ({e: Math.floor(rnd()*edges.length), t: rnd()}));
   }
-}
-
-// ===== INTERSECTION OBSERVER =====
-function initializeIntersectionObserver() {
-  const observerOptions = {
-    threshold: 0.1,
-    rootMargin: '0px 0px -10% 0px'
-  };
-  
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('active');
-        
-        // Trigger specific animations for different sections
-        const sectionId = entry.target.id;
-        if (sectionId === 'publications') {
-          animatePublications();
-        } else if (sectionId === 'awards') {
-          animateAwards();
-        }
+  function frame(time){
+    const t = (time||0)/1000;
+    ctx.clearRect(0,0,W,H);
+    nodes.forEach(n => { n.x = n.bx + (reduce?0:Math.sin(t*n.sp+n.ph)*n.amp); n.y = n.by + (reduce?0:Math.cos(t*n.sp*0.8+n.ph)*n.amp*0.7); });
+    ctx.lineWidth = 1;
+    edges.forEach(([a,b]) => {
+      const A=nodes[a],B=nodes[b];
+      const near = Math.hypot((A.x+B.x)/2-mouse.x,(A.y+B.y)/2-mouse.y) < 160;
+      ctx.strokeStyle = near ? colors.blue : colors.muted;
+      ctx.globalAlpha = near ? 0.55 : 0.18;
+      ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    if (!reduce) pulses.forEach(p => {
+      p.t += 0.006; if (p.t > 1){ p.t = 0; p.e = Math.floor(Math.random()*edges.length); }
+      const [a,b] = edges[p.e], A=nodes[a], B=nodes[b];
+      ctx.fillStyle = colors.blue; ctx.globalAlpha = Math.sin(p.t*Math.PI);
+      ctx.beginPath(); ctx.arc(A.x+(B.x-A.x)*p.t, A.y+(B.y-A.y)*p.t, 2.2, 0, 6.28); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    nodes.forEach(n => {
+      const near = Math.hypot(n.x-mouse.x,n.y-mouse.y) < 140;
+      ctx.fillStyle = n.prod || near ? colors.blue : colors.muted;
+      ctx.globalAlpha = n.label ? 0.95 : 0.5;
+      ctx.beginPath(); ctx.arc(n.x,n.y,n.r + (near?1.2:0),0,6.28); ctx.fill();
+      if (n.prod){ ctx.globalAlpha = 0.25; ctx.strokeStyle = colors.blue; ctx.beginPath(); ctx.arc(n.x,n.y,n.r+5+Math.sin(t*2+n.ph)*1.5,0,6.28); ctx.stroke(); }
+      if (n.label){
+        ctx.globalAlpha = n.prod ? 0.9 : (near ? 0.85 : 0.5);
+        ctx.fillStyle = n.prod ? colors.ink : colors.muted;
+        ctx.font = (n.prod ? '500 12px ' : '11px ') + '"Fira Code", ui-monospace, monospace';
+        ctx.fillText(n.label, n.x + 9, n.y + 4);
       }
     });
-  }, observerOptions);
-  
-  elements.sections.forEach(section => {
-    observer.observe(section);
-  });
-}
-
-// ===== SECTION ANIMATIONS =====
-function animatePublications() {
-  const publicationCards = document.querySelectorAll('.publication-card');
-  publicationCards.forEach((card, index) => {
-    card.style.opacity = '0';
-    card.style.transform = 'translateY(30px)';
-    setTimeout(() => {
-      card.style.transition = 'all 0.6s ease-out';
-      card.style.opacity = '1';
-      card.style.transform = 'translateY(0)';
-    }, index * 150);
-  });
-}
-
-function animateAwards() {
-  const awardCards = document.querySelectorAll('.award-card');
-  awardCards.forEach((card, index) => {
-    card.style.opacity = '0';
-    card.style.transform = 'scale(0.8)';
-    setTimeout(() => {
-      card.style.transition = 'all 0.6s ease-out';
-      card.style.opacity = '1';
-      card.style.transform = 'scale(1)';
-    }, index * 100);
-  });
-}
-
-// ===== PARALLAX EFFECTS =====
-function initializeParallax() {
-  // Initialize parallax elements
-  const parallaxElements = document.querySelectorAll('.parallax-bg');
-  parallaxElements.forEach(element => {
-    element.style.transform = 'translateY(0px) scale(1)';
-  });
-}
-
-function updateParallaxEffects() {
-  const scrollY = window.scrollY;
-  
-  // Home section parallax
-  const parallaxBg = document.querySelector('.parallax-bg');
-  if (parallaxBg) {
-    const rate = scrollY * -0.5;
-    parallaxBg.style.transform = `translateY(${rate}px) scale(1.05)`;
+    ctx.globalAlpha = 1;
+    if (running && !reduce) requestAnimationFrame(frame);
   }
-  
-  // Scroll indicator fade
-  const scrollIndicator = document.querySelector('.scroll-indicator');
-  if (scrollIndicator) {
-    const opacity = Math.max(0, 1 - scrollY / 300);
-    scrollIndicator.style.opacity = opacity;
-  }
-}
+  readColors(); build(); frame(0);
+  onTheme(() => { readColors(); if (reduce || !running) frame(0); });
+  new ResizeObserver(() => { build(); if (reduce || !running) frame(0); }).observe(cv);
+  const heroEl = $('.hero');
+  heroEl.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
+  heroEl.addEventListener('pointerleave', () => { mouse.x = mouse.y = -999; });
+  new IntersectionObserver(([e]) => { const was = running; running = e.isIntersecting; if (running && !was && !reduce) requestAnimationFrame(frame); }).observe(heroEl);
 
-// ===== SMOOTH SCROLLING =====
-function initializeSmoothScrolling() {
-  // Enhanced smooth scrolling for better UX
-  let isScrollingSmooth = false;
-  
-  document.addEventListener('wheel', (e) => {
-    if (isScrollingSmooth) return;
-    
-    // Smooth wheel scrolling
-    if (Math.abs(e.deltaY) > 50) {
-      isScrollingSmooth = true;
-      setTimeout(() => {
-        isScrollingSmooth = false;
-      }, 100);
-    }
+  /* ---------- reveal + counters ---------- */
+  if (!reduce && 'IntersectionObserver' in window){
+    const vh = innerHeight;
+    const rvObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); rvObs.unobserve(e.target); } }), {rootMargin:'0px 0px -6% 0px'});
+    document.querySelectorAll('.rv').forEach((el,i) => { if (el.getBoundingClientRect().top > vh) { rvObs.observe(el); } });
+    const cObs = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return; cObs.unobserve(e.target);
+      const el = e.target, end = +el.dataset.count, t0 = performance.now();
+      (function tick(now){ const p = Math.min(1,(now-t0)/1400), v = Math.round(end*(1-Math.pow(1-p,3))); el.textContent = v; if (p<1) requestAnimationFrame(tick); })(t0);
+    }), {threshold:.6});
+    document.querySelectorAll('[data-count]').forEach(el => cObs.observe(el));
+  }
+
+  /* ---------- product demos: play only while on screen ---------- */
+  const vids = [...document.querySelectorAll('video.demo')];
+  vids.forEach(v => { v.muted = true; v.addEventListener('click', () => v.paused ? v.play().catch(()=>{}) : v.pause()); });
+  if (!reduce && 'IntersectionObserver' in window){
+    const vo = new IntersectionObserver(es => es.forEach(e => {
+      const v = e.target;
+      if (e.isIntersecting){ v.preload = 'auto'; v.play().catch(()=>{}); } else v.pause();
+    }), {threshold:.35});
+    vids.forEach(v => vo.observe(v));
+  }
+
+  /* ---------- discourage saving the photos (right-click, drag, long-press) ---------- */
+  document.querySelectorAll('.protect, .backdrop').forEach(el => {
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('dragstart', e => e.preventDefault());
   });
-}
 
-// ===== KEYBOARD NAVIGATION =====
-function handleKeyNavigation(e) {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-  
-  switch (e.key) {
-    case 'ArrowDown':
-    case 'j':
-      e.preventDefault();
-      navigateToNextSection();
-      break;
-    case 'ArrowUp':
-    case 'k':
-      e.preventDefault();
-      navigateToPrevSection();
-      break;
-    case 'Home':
-      e.preventDefault();
-      navigateToSection('home');
-      break;
-    case 'End':
-      e.preventDefault();
-      navigateToSection('certifications');
-      break;
-    case 'Escape':
-      if (elements.sidebar.classList.contains('open')) {
-        closeMobileMenu();
-      }
-      break;
-  }
-}
-
-function navigateToNextSection() {
-  const sections = ['home', 'about', 'education', 'experience', 'publications', 'awards', 'projects', 'certifications'];
-  const currentIndex = sections.indexOf(currentSection);
-  const nextIndex = (currentIndex + 1) % sections.length;
-  navigateToSection(sections[nextIndex]);
-}
-
-function navigateToPrevSection() {
-  const sections = ['home', 'about', 'education', 'experience', 'publications', 'awards', 'projects', 'certifications'];
-  const currentIndex = sections.indexOf(currentSection);
-  const prevIndex = currentIndex === 0 ? sections.length - 1 : currentIndex - 1;
-  navigateToSection(sections[prevIndex]);
-}
-
-// ===== UTILITY FUNCTIONS =====
-function throttle(func, limit) {
-  let inThrottle;
-  return function() {
-    const args = arguments;
-    const context = this;
-    if (!inThrottle) {
-      func.apply(context, args);
-      inThrottle = true;
-      setTimeout(() => inThrottle = false, limit);
-    }
-  }
-}
-
-function debounce(func, wait) {
-  let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
-    clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
-  };
-}
-
-// ===== RESIZE HANDLING =====
-function handleResize() {
-  // Close mobile menu on resize to desktop
-  if (window.innerWidth > 768 && elements.sidebar.classList.contains('open')) {
-    closeMobileMenu();
-  }
-  
-  // Recalculate parallax effects
-  updateParallaxEffects();
-}
-
-// ===== PERFORMANCE OPTIMIZATIONS =====
-// Preload critical images
-function preloadImages() {
-  const imageUrls = [
-    'images/avatar.png'
+  /* ---------- Recognition coverflow ---------- */
+  const awards = [
+    {img:'images/awards/google-map-award.jpg', yr:'2025', date:'August 2025', title:'Google Maps Platform Awards Nominee', org:'Google', for:'LandMappin', text:'Nominated for pushing the boundaries of what is possible with Google Maps Platform, showing exceptional creativity and technical execution.', link:'https://mapsplatform.google.com/awards/nominees/landmappin/', linkText:'View nomination'},
+    {img:'images/awards/dexie-hackathon.jpg', yr:'2025', date:'May 2025', title:'Third Place, Dexie Global Hackathon 25', org:'Dexie', for:'CoTaskAI', text:'Third-place winner for a browser extension that showed how far Dexie Cloud can go in solving data persistence and synchronisation.', link:'https://dexie.org/', linkText:'Visit Dexie'},
+    {img:'images/awards/rasa-ai.jpg', yr:'2025', date:'April 2025', title:'Best New Feature Idea', org:'Rasa Agent Building Challenge', for:'MailoBot', text:'Chosen as the best new feature idea in Rasa’s AI building challenge for its insight, practicality and potential to improve the Rasa product.', link:'https://rasa.com/blog/rasa-s-2025-agent-building-challenge-announcing-winners/', linkText:'Read the announcement'},
+    {img:'images/awards/ready-tensor.jpg', yr:'2025', date:'April 2025', title:'Distinguished Applied Solution Showcase', org:'Ready Tensor, Agentic AI Innovation Challenge', for:'PDT Bot', text:'Selected from 676 entries across more than 70 countries for PDT Bot, a conversational tutor that gives students academic and emotional support.', link:'https://www.readytensor.ai/agentic-ai-2025-winners/', linkText:'See the winners'},
+    {img:'images/awards/thinkers360.jpg', yr:'2023 · 2025', date:'January 2023 and April 2025', title:'Top 50 Thought Leaders in EdTech', org:'Thinkers360', for:'Thought leadership', text:'Named twice among the top 50 thought leaders and influencers in EdTech, based on authored content, awards and recognition.', link:'https://www.thinkers360.com/tl/badge/18493/5887', linkText:'View the badge'},
+    {img:'images/awards/top-executives.jpg', yr:'2015', date:'January 2015', title:'Award of Excellence', org:'The Top Executives', for:'IT & software industry', text:'Recognised among the top executives in the IT and software industry for 2015.', link:'https://www.dropbox.com/s/o41q3txvyp98oy0/TopExecutive2015.jpg?dl=0', linkText:'View the award'},
+    {img:'images/awards/nacoss-merit.jpg', yr:'2014', date:'February 2014', title:'Meritorious Award', org:'NACOSS, Lagos State Polytechnic', for:'Kenaff Technology', text:'Honoured as the most supportive IT firm for contributions to the Nigeria Association of Computer Science Students, 2013/2014 session.', link:'', linkText:''},
+    {img:'images/awards/nacoss-it-personel.jpg', yr:'2011', date:'October 2011', title:'Best IT Personnel', org:'NACOSS, Lagos State Polytechnic', for:'Department of Computer Science', text:'Named Best IT Personnel of the 2010/2011 session for contributions to the association and to academic growth.', link:'', linkText:''},
   ];
-  
-  imageUrls.forEach(url => {
-    const img = new Image();
-    img.src = url;
+  const stage = $('#stage'), dots = $('#dots'), detail = $('#detail');
+  const slides = awards.map((a,i) => {
+    const f = document.createElement('figure'); f.className = 'slide'; f.setAttribute('role','group'); f.setAttribute('aria-label', `${i+1} of ${awards.length}: ${a.title}`);
+    f.innerHTML = `<img src="${a.img}" alt="${a.title}, ${a.org}" draggable="false"><span class="yr">${a.yr}</span>`;
+    f.addEventListener('click', () => { if (!dragMoved) go(i, true); });
+    stage.appendChild(f);
+    const d = document.createElement('button'); d.type='button'; d.setAttribute('role','tab'); d.setAttribute('aria-label', a.title); d.addEventListener('click', () => go(i, true)); dots.appendChild(d);
+    return f;
   });
-}
+  let cur = 0, timer = null, dragMoved = false;
+  const N = awards.length;
+  function layout(){
+    const step = Math.min(stage.clientWidth * 0.2, 150);
+    slides.forEach((s,i) => {
+      let d = i - cur; if (d > N/2) d -= N; if (d < -N/2) d += N;
+      const a = Math.abs(d);
+      s.style.transform = `translate(-50%,-50%) translateX(${d*step}px) translateZ(${-a*150}px) rotateY(${-d*30}deg)`;
+      s.style.opacity = a > 2 ? 0 : 1 - a*0.22;
+      s.style.filter = `brightness(${1 - a*0.22})`;
+      s.style.zIndex = 100 - a;
+      s.style.pointerEvents = a > 2 ? 'none' : 'auto';
+      s.classList.toggle('active', d === 0);
+    });
+    [...dots.children].forEach((b,i) => { b.classList.toggle('on', i===cur); b.setAttribute('aria-selected', i===cur); });
+    const a = awards[cur];
+    detail.classList.remove('swap'); void detail.offsetWidth; detail.classList.add('swap');
+    detail.innerHTML = `
+      <span class="count">${String(cur+1).padStart(2,'0')} / ${String(N).padStart(2,'0')} · ${a.date}</span>
+      <h3>${a.title}</h3>
+      <div class="org">${a.org}</div>
+      <p>${a.text}</p>
+      <span class="for">For · ${a.for}</span>
+      ${a.link ? `<a class="go" href="${a.link}" target="_blank" rel="noopener">${a.linkText} <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 11 11 5M6 5h5v5"/></svg></a>` : ''}`;
+  }
+  function go(i, user){ cur = (i + N) % N; layout(); if (user) restart(); }
+  function restart(){ clearInterval(timer); if (!reduce) timer = setInterval(() => go(cur+1), 5000); }
+  $('#prev').addEventListener('click', () => go(cur-1, true));
+  $('#next').addEventListener('click', () => go(cur+1, true));
+  stage.tabIndex = 0;
+  stage.addEventListener('keydown', e => { if (e.key==='ArrowLeft') go(cur-1,true); if (e.key==='ArrowRight') go(cur+1,true); });
+  const recSec = $('#recognition');
+  recSec.addEventListener('pointerenter', () => clearInterval(timer));
+  recSec.addEventListener('pointerleave', restart);
+  let sx = null;
+  stage.addEventListener('pointerdown', e => { sx = e.clientX; dragMoved = false; });
+  stage.addEventListener('pointermove', e => { if (sx !== null && Math.abs(e.clientX - sx) > 8) dragMoved = true; });
+  stage.addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx; if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1), true); sx = null; setTimeout(() => dragMoved = false, 0); });
+  stage.addEventListener('pointercancel', () => sx = null);
+  layout(); restart();
+  new ResizeObserver(layout).observe(stage);
 
-// Initialize preloading
-document.addEventListener('DOMContentLoaded', preloadImages);
-
-// ===== ACCESSIBILITY ENHANCEMENTS =====
-function initializeAccessibility() {
-  // Add skip navigation
-  const skipNav = document.createElement('a');
-  skipNav.href = '#main-content';
-  skipNav.textContent = 'Skip to main content';
-  skipNav.className = 'skip-nav';
-  skipNav.style.cssText = `
-    position: absolute;
-    top: -40px;
-    left: 6px;
-    background: var(--blue-primary);
-    color: white;
-    padding: 8px;
-    text-decoration: none;
-    border-radius: 4px;
-    z-index: 10000;
-    transition: top 0.3s;
-  `;
-  
-  skipNav.addEventListener('focus', () => {
-    skipNav.style.top = '6px';
-  });
-  
-  skipNav.addEventListener('blur', () => {
-    skipNav.style.top = '-40px';
-  });
-  
-  document.body.insertBefore(skipNav, document.body.firstChild);
-  
-  // Add aria-labels and roles
-  elements.themeToggle?.setAttribute('aria-label', 'Toggle dark/light theme');
-  elements.mobileMenuToggle?.setAttribute('aria-label', 'Toggle mobile menu');
-  
-  // Add focus indicators
-  const style = document.createElement('style');
-  style.textContent = `
-    .nav-link:focus,
-    .btn:focus,
-    .social-link:focus,
-    .theme-toggle:focus,
-    .mobile-menu-toggle:focus {
-      outline: 2px solid var(--blue-primary);
-      outline-offset: 2px;
-    }
-  `;
-  document.head.appendChild(style);
-}
-
-// Initialize accessibility features
-document.addEventListener('DOMContentLoaded', initializeAccessibility);
-
-// ===== EASTER EGGS AND SPECIAL EFFECTS =====
-function initializeEasterEggs() {
-  let konamiCode = [];
-  const konamiSequence = [
-    'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown',
-    'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight',
-    'KeyB', 'KeyA'
+  /* ---------- Publications ---------- */
+  const pubs = [
+    {v:'Medium', t:'Teaming LLMs to fight hallucinations', d:'Why several language models working together beat one model checking itself, and what that means for trustworthy AI.', tags:['Multi-model systems','LLMs'], u:'https://medium.com/@iyinusa/teaming-llms-to-fight-hallucinations-a-deep-dive-into-a-new-frontier-of-model-reliability-5c81a0b12449'},
+    {v:'Medium', t:'Building an offline, privacy-first AI agent', d:'Inside AgenWork, a browser agent that runs entirely on your device. No API keys, no data leaving the machine.', tags:['Gemini Nano','Multi-agent','Privacy'], u:'https://medium.com/@iyinusa/building-an-offline-privacy-first-ai-agent-a-deep-dive-into-agenwork-d41841faafc2'},
+    {v:'Medium', t:'When small beats big: RL for smarter ML agents', d:'How agents that keep learning from experience can outperform much larger static models.', tags:['Reinforcement learning','Agents'], u:'https://medium.com/@iyinusa/when-small-beats-big-how-reinforcement-learning-is-powering-smarter-machine-learning-agents-6ebb57c2d3c0'},
+    {v:'Medium', t:'SoGent: a multi-agent customer support platform', d:'Orchestrating specialised agents with Google ADK and Gemini for product questions, site help and comparisons.', tags:['Google ADK','Gemini','FastAPI'], u:'https://medium.com/@iyinusa/sogent-building-a-multi-agent-ai-customer-support-platform-with-google-adk-gemini-and-fastapi-bc1776cc0c9c'},
+    {v:'Ready Tensor', t:'A RAG system for context-aware answers', d:'Document processing, vector embeddings and generation combined into a question-answering system grounded in your own documents.', tags:['RAG','LangChain','ChromaDB'], u:'https://app.readytensor.ai/publications/WQqk306r08hW'},
+    {v:'Ready Tensor', t:'Multilingual conversational AI for customer support', d:'Research into a multilingual support chatbot built on large language models and NLP.', tags:['LLM','NLP'], u:'https://app.readytensor.ai/publications/multilingual-conversational-agent-XXKTPBulpdXW'},
+    {v:'Ready Tensor', t:'A conversational tutor for academic support', d:'A Rasa-based assistant that acts as a student’s personal development tutor, offering academic and emotional support.', tags:['Rasa','Python','OpenAI'], u:'https://app.readytensor.ai/publications/conversational-pdt-assistant-rasa-beautifulsoup-openai-brRuHMVIG4rr'},
+    {v:'Medium', t:'Machine learning conversational AI', d:'An LLM orchestration flow that answers from crawled website content, with FlowiseAI, OpenAI embeddings, Pinecone and Apify.', tags:['Flowise','OpenAI','Pinecone'], u:'https://medium.com/@iyinusa/machine-learning-conversational-ai-flowiseai-openai-pinecone-apify-8647aeb037c0'},
+    {v:'Medium', t:'Embed a conversational chatbot on WordPress or React', d:'Practical research on chat-driven engagement to grow B2C customer satisfaction.', tags:['Dialogflow','WordPress','React'], u:'https://medium.com/@iyinusa/embed-conversational-chatbot-on-wordpress-or-reactjs-website-ad6d247b10b9'},
   ];
-  
-  document.addEventListener('keydown', (e) => {
-    konamiCode.push(e.code);
-    konamiCode = konamiCode.slice(-konamiSequence.length);
-    
-    if (konamiCode.join(',') === konamiSequence.join(',')) {
-      triggerSpecialEffect();
-    }
+  const pw = $('#pubs');
+  pubs.forEach(p => {
+    const a = document.createElement('a'); a.className = 'pub rv' + (pw.children.length === 0 ? ' lead' : ''); a.href = p.u; a.target = '_blank'; a.rel = 'noopener';
+    a.innerHTML = `<span class="venue">${p.v}</span><h3>${p.t}</h3><span class="arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span><p>${p.d}</p><div class="tags">${p.tags.map(t => `<span>${t}</span>`).join('')}</div>`;
+    pw.appendChild(a);
   });
-}
 
-function triggerSpecialEffect() {
-  // Fun animation effect
-  const body = document.body;
-  body.style.animation = 'rainbow 2s ease-in-out';
-  
-  setTimeout(() => {
-    body.style.animation = '';
-  }, 2000);
-  
-  // Add rainbow animation keyframes
-  const style = document.createElement('style');
-  style.textContent = `
-    @keyframes rainbow {
-      0% { filter: hue-rotate(0deg); }
-      25% { filter: hue-rotate(90deg); }
-      50% { filter: hue-rotate(180deg); }
-      75% { filter: hue-rotate(270deg); }
-      100% { filter: hue-rotate(360deg); }
-    }
-  `;
-  document.head.appendChild(style);
-}
-
-// Initialize easter eggs
-document.addEventListener('DOMContentLoaded', initializeEasterEggs);
-
-// ===== ERROR HANDLING =====
-window.addEventListener('error', (e) => {
-  console.error('Portfolio Error:', e.error);
-  // Graceful degradation - ensure basic functionality works
-  if (!elements.loadingScreen.classList.contains('hidden')) {
-    elements.loadingScreen.classList.add('hidden');
-  }
-});
-
-// ===== EXPORT FOR TESTING =====
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    setTheme,
-    navigateToSection,
-    updateActiveNavLink,
-    throttle,
-    debounce
-  };
-}
-
-// ===== AWARDS CAROUSEL FUNCTIONALITY =====
-function initializeCarouselSwipe() {
-  const carouselContainer = document.getElementById('global-recognitions');
-  const sliderInputs = document.querySelectorAll('.wgh-slider-target');
-  
-  if (!carouselContainer || sliderInputs.length === 0) return;
-  
-  let currentIndex = 0;
-  let startX = 0;
-  let startY = 0;
-  let isDragging = false;
-  let dragThreshold = 50; // Minimum distance for a swipe
-  
-  // Find the currently checked input
-  sliderInputs.forEach((input, index) => {
-    if (input.checked) {
-      currentIndex = index;
-    }
+  /* ---------- copy email ---------- */
+  const toast = $('#toast');
+  const say = m => { toast.textContent = m; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 2200); };
+  $('#copyBtn').addEventListener('click', () => {
+    const txt = $('#emailText').textContent;
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents($('#emailText')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); say('Email selected. Press Ctrl+C or ⌘C to copy'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => say('Email copied'), fallback); else fallback();
   });
-  
-  // Function to activate a specific slide with visual feedback
-  function activateSlide(index) {
-    if (index >= 0 && index < sliderInputs.length) {
-      sliderInputs[currentIndex].checked = false;
-      sliderInputs[index].checked = true;
-      currentIndex = index;
-      
-      // Add smooth transition feedback
-      carouselContainer.style.transition = 'transform 0.3s ease-out';
-      setTimeout(() => {
-        carouselContainer.style.transition = '';
-      }, 300);
-    }
-  }
-  
-  // Function to go to next slide
-  function nextSlide() {
-    const nextIndex = (currentIndex + 1) % sliderInputs.length;
-    activateSlide(nextIndex);
-  }
-  
-  // Function to go to previous slide
-  function prevSlide() {
-    const prevIndex = (currentIndex - 1 + sliderInputs.length) % sliderInputs.length;
-    activateSlide(prevIndex);
-  }
-  
-  // Touch event handlers
-  function handleTouchStart(e) {
-    const touch = e.touches[0];
-    startX = touch.clientX;
-    startY = touch.clientY;
-    isDragging = true;
-    
-    // Add visual feedback
-    carouselContainer.classList.add('swiping');
-  }
-  
-  function handleTouchMove(e) {
-    if (!isDragging) return;
-    
-    const touch = e.touches[0];
-    const deltaX = touch.clientX - startX;
-    const deltaY = touch.clientY - startY;
-    
-    // Prevent scrolling only if it's a horizontal swipe
-    if (Math.abs(deltaX) > Math.abs(deltaY)) {
-      e.preventDefault();
-    }
-  }
-  
-  function handleTouchEnd(e) {
-    if (!isDragging) return;
-    
-    const touch = e.changedTouches[0];
-    const endX = touch.clientX;
-    const endY = touch.clientY;
-    const deltaX = endX - startX;
-    const deltaY = endY - startY;
-    
-    // Remove visual feedback
-    carouselContainer.classList.remove('swiping');
-    
-    // Check if it's a horizontal swipe (not vertical scroll)
-    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > dragThreshold) {
-      if (deltaX > 0) {
-        // Swipe right - go to previous slide
-        prevSlide();
-      } else {
-        // Swipe left - go to next slide
-        nextSlide();
-      }
-    }
-    
-    isDragging = false;
-  }
-  
-  // Mouse event handlers for desktop
-  function handleMouseDown(e) {
-    // Only respond to left mouse button
-    if (e.button !== 0) return;
-    
-    startX = e.clientX;
-    startY = e.clientY;
-    isDragging = true;
-    
-    // Add visual feedback
-    carouselContainer.classList.add('swiping');
-    carouselContainer.style.cursor = 'grabbing';
-    
-    // Prevent default to avoid text selection
-    e.preventDefault();
-  }
-  
-  function handleMouseMove(e) {
-    if (!isDragging) return;
-    
-    const deltaX = e.clientX - startX;
-    const deltaY = e.clientY - startY;
-    
-    // Only prevent default for horizontal movements
-    if (Math.abs(deltaX) > Math.abs(deltaY)) {
-      e.preventDefault();
-    }
-  }
-  
-  function handleMouseUp(e) {
-    if (!isDragging) return;
-    
-    const endX = e.clientX;
-    const endY = e.clientY;
-    const deltaX = endX - startX;
-    const deltaY = endY - startY;
-    
-    // Remove visual feedback
-    carouselContainer.classList.remove('swiping');
-    carouselContainer.style.cursor = 'grab';
-    
-    // Check if it's a horizontal drag (not vertical)
-    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > dragThreshold) {
-      if (deltaX > 0) {
-        // Drag right - go to previous slide
-        prevSlide();
-      } else {
-        // Drag left - go to next slide
-        nextSlide();
-      }
-    }
-    
-    isDragging = false;
-  }
-  
-  function handleMouseLeave() {
-    if (isDragging) {
-      carouselContainer.classList.remove('swiping');
-      carouselContainer.style.cursor = 'grab';
-      isDragging = false;
-    }
-  }
-  
-  // Add touch event listeners with passive: false for preventDefault
-  carouselContainer.addEventListener('touchstart', handleTouchStart, { passive: false });
-  carouselContainer.addEventListener('touchmove', handleTouchMove, { passive: false });
-  carouselContainer.addEventListener('touchend', handleTouchEnd, { passive: false });
-  
-  // Add mouse event listeners for desktop
-  carouselContainer.addEventListener('mousedown', handleMouseDown);
-  carouselContainer.addEventListener('mousemove', handleMouseMove);
-  carouselContainer.addEventListener('mouseup', handleMouseUp);
-  carouselContainer.addEventListener('mouseleave', handleMouseLeave);
-  
-  // Set initial cursor style
-  carouselContainer.style.cursor = 'grab';
-  
-  // Optional: Add keyboard navigation
-  document.addEventListener('keydown', (e) => {
-    // Only handle keyboard navigation when carousel is in viewport and focused
-    const rect = carouselContainer.getBoundingClientRect();
-    const isInViewport = rect.top >= -100 && rect.bottom <= window.innerHeight + 100;
-    
-    if (isInViewport && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        prevSlide();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        nextSlide();
-      }
-    }
-  });
-  
-  // Add focus management for accessibility
-  carouselContainer.setAttribute('tabindex', '0');
-  carouselContainer.setAttribute('role', 'region');
-  carouselContainer.setAttribute('aria-label', 'Awards and recognitions carousel');
-  
-  // Handle focus events
-  carouselContainer.addEventListener('focus', () => {
-    carouselContainer.style.outline = '2px solid var(--accent-primary)';
-    carouselContainer.style.outlineOffset = '4px';
-  });
-  
-  carouselContainer.addEventListener('blur', () => {
-    carouselContainer.style.outline = '';
-    carouselContainer.style.outlineOffset = '';
-  });
-}
-
-// Initialize carousel swipe functionality when DOM is loaded
-document.addEventListener('DOMContentLoaded', () => {
-  // Add a small delay to ensure all elements are properly loaded
-  setTimeout(initializeCarouselSwipe, 100);
-});
-
+  $('#yr').textContent = new Date().getFullYear();
+})();
