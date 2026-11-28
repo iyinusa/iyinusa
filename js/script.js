@@ -153,7 +153,7 @@
 
   /* ---------- Recognition coverflow ---------- */
   const awards = [
-    {img:'images/awards/google-map-award.jpg', yr:'2025', date:'August 2025', title:'Google Maps Platform Awards Nominee', org:'Google', for:'LandMappin', text:'Nominated for pushing the boundaries of what is possible with Google Maps Platform, showing exceptional creativity and technical execution.', link:'https://mapsplatform.google.com/awards/nominees/landmappin/', linkText:'View nomination'},
+    {img:'images/awards/google-map-nominees.jpg', fit:'contain', yr:'2025', date:'August 2025', title:'Google Maps Platform Awards Nominee', org:'Google', for:'LandMappin', text:'Nominated for pushing the boundaries of what is possible with Google Maps Platform, showing exceptional creativity and technical execution.', link:'', linkText:''},
     {img:'images/awards/dexie-hackathon.jpg', yr:'2025', date:'May 2025', title:'Third Place, Dexie Global Hackathon 25', org:'Dexie', for:'CoTaskAI', text:'Third-place winner for a browser extension that showed how far Dexie Cloud can go in solving data persistence and synchronisation.', link:'https://dexie.org/', linkText:'Visit Dexie'},
     {img:'images/awards/rasa-ai.jpg', yr:'2025', date:'April 2025', title:'Best New Feature Idea', org:'Rasa Agent Building Challenge', for:'MailoBot', text:'Chosen as the best new feature idea in Rasa’s AI building challenge for its insight, practicality and potential to improve the Rasa product.', link:'https://rasa.com/blog/rasa-s-2025-agent-building-challenge-announcing-winners/', linkText:'Read the announcement'},
     {img:'images/awards/ready-tensor.jpg', yr:'2025', date:'April 2025', title:'Distinguished Applied Solution Showcase', org:'Ready Tensor, Agentic AI Innovation Challenge', for:'PDT Bot', text:'Selected from 676 entries across more than 70 countries for PDT Bot, a conversational tutor that gives students academic and emotional support.', link:'https://www.readytensor.ai/agentic-ai-2025-winners/', linkText:'See the winners'},
@@ -164,7 +164,7 @@
   ];
   const stage = $('#stage'), dots = $('#dots'), detail = $('#detail');
   const slides = awards.map((a,i) => {
-    const f = document.createElement('figure'); f.className = 'slide'; f.setAttribute('role','group'); f.setAttribute('aria-label', `${i+1} of ${awards.length}: ${a.title}`);
+    const f = document.createElement('figure'); f.className = 'slide' + (a.fit === 'contain' ? ' contain' : ''); f.setAttribute('role','group'); f.setAttribute('aria-label', `${i+1} of ${awards.length}: ${a.title}`);
     f.innerHTML = `<img src="${a.img}" alt="${a.title}, ${a.org}" draggable="false"><span class="yr">${a.yr}</span>`;
     f.addEventListener('click', () => { if (!dragMoved) go(i, true); });
     stage.appendChild(f);
