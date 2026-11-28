@@ -47,6 +47,7 @@
   h1.querySelectorAll('.w').forEach((w,i) => w.style.animationDelay = (0.12 + i*0.055) + 's');
 
   /* ---------- hero system map (canvas) ---------- */
+  try {
   const cv = $('#map'), ctx = cv.getContext('2d');
   const labels = ['CodeArchy','CogniPage','Mission Memory','Fanmoot','ImmerZive','AgenCross','Viapa','MCP','Gemini','Google ADK','Bedrock','FastAPI','Flutter','Rust','three.js','RAG','LandMappin','CoTaskAI','SoGent','AgenWork'];
   const products = new Set(['CodeArchy','CogniPage','Mission Memory','Fanmoot','ImmerZive','AgenCross']);
@@ -60,11 +61,13 @@
     const mobile = W < 860;
     const total = mobile ? 22 : 46;
     const rel = el => { const b = el.getBoundingClientRect(); return {l:b.left-r.left, t:b.top-r.top, r:b.right-r.left, b:b.bottom-r.top}; };
-    const keepOut = [rel(document.querySelector('.hero .wrap > div')), rel(document.querySelector('.arch')), ...[...document.querySelectorAll('.float')].filter(f => f.offsetParent).map(rel)];
+    const keepOut = mobile
+      ? [rel(document.querySelector('.arch'))]
+      : [rel(document.querySelector('.hero .wrap > div')), rel(document.querySelector('.arch')), ...[...document.querySelectorAll('.float')].filter(f => f.offsetParent).map(rel)];
     const blocked = (x,y,lab) => keepOut.some(k => x > k.l-24-(lab?120:0) && x < k.r+24 && y > k.t-24 && y < k.b+24) || (lab && x > W-130)
       || (lab && nodes.some(n => n.label && Math.abs(n.bx - x) < 130 && Math.abs(n.by - y) < 34));
     for (let i=0, tries=0; i<total && tries<4000; tries++){
-      const lab = i < labels.length && (!mobile || i < 10) ? labels[i] : null;
+      const lab = !mobile && i < labels.length ? labels[i] : null;
       const x = (0.02 + rnd()*0.96)*W, y = (0.03 + rnd()*0.94)*H;
       if (blocked(x,y,lab)) continue;
       nodes.push({bx:x, by:y, x:0, y:0, ph:rnd()*6.28, sp:0.25+rnd()*0.5, amp:4+rnd()*8, label:lab, prod:lab && products.has(lab), r: lab ? (products.has(lab)?4:2.6) : 1.6});
@@ -75,7 +78,7 @@
       const d = nodes.map((m,j) => [j, (m.bx-n.bx)**2 + (m.by-n.by)**2]).filter(a => a[0]!==i).sort((a,b)=>a[1]-b[1]).slice(0,2);
       d.forEach(([j]) => { if (!edges.some(e => (e[0]===j&&e[1]===i))) edges.push([i,j]); });
     });
-    pulses = Array.from({length: mobile?4:9}, () => ({e: Math.floor(rnd()*edges.length), t: rnd()}));
+    pulses = edges.length ? Array.from({length: mobile?4:9}, () => ({e: Math.floor(rnd()*edges.length), t: rnd()})) : [];
   }
   function frame(time){
     const t = (time||0)/1000;
@@ -92,7 +95,8 @@
     ctx.globalAlpha = 1;
     if (!reduce) pulses.forEach(p => {
       p.t += 0.006; if (p.t > 1){ p.t = 0; p.e = Math.floor(Math.random()*edges.length); }
-      const [a,b] = edges[p.e], A=nodes[a], B=nodes[b];
+      const edge = edges[p.e]; if (!edge) return;
+      const [a,b] = edge, A=nodes[a], B=nodes[b];
       ctx.fillStyle = colors.blue; ctx.globalAlpha = Math.sin(p.t*Math.PI);
       ctx.beginPath(); ctx.arc(A.x+(B.x-A.x)*p.t, A.y+(B.y-A.y)*p.t, 2.2, 0, 6.28); ctx.fill();
     });
@@ -120,6 +124,8 @@
   heroEl.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
   heroEl.addEventListener('pointerleave', () => { mouse.x = mouse.y = -999; });
   new IntersectionObserver(([e]) => { const was = running; running = e.isIntersecting; if (running && !was && !reduce) requestAnimationFrame(frame); }).observe(heroEl);
+
+  } catch (err) { console.error('Hero map failed:', err); }
 
   /* ---------- reveal + counters ---------- */
   if (!reduce && 'IntersectionObserver' in window){
