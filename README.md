@@ -22,9 +22,9 @@ MBCS · Google Developer Alumni · MSc Computing, Edinburgh Napier University
 ## Recognition
 
 - **Nominee**, Google Maps Platform Awards 2025, for LandMappin
-- **Third place**, Dexie Global Hackathon 2025, for CoTaskAI
-- **Best New Feature Idea**, Rasa Agent Building Challenge 2025, for MailoBot
-- **Distinguished Applied Solution**, Ready Tensor Agentic AI Innovation Challenge 2025, for PDT Bot
+- **3rd Place**, Dexie Global Hackathon 2025, for CoTaskAI
+- **Best New Feature Idea Award**, Rasa Agent Building Challenge 2025, for MailoBot
+- **Distinguished Applied Solution Award**, Ready Tensor Agentic AI Innovation Challenge 2025, for PDT Bot
 - **Top 50 Thought Leaders in EdTech**, Thinkers360, 2023 and 2025
 
 ## Tools I build with
