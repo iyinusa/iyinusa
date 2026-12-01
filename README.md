@@ -25,7 +25,7 @@ MBCS · Google Developer Alumni · MSc Computing, Edinburgh Napier University
 - **3rd Place**, Dexie Global Hackathon 2025, for CoTaskAI
 - **Best New Feature Idea Award**, Rasa Agent Building Challenge 2025, for MailoBot
 - **Distinguished Applied Solution Award**, Ready Tensor Agentic AI Innovation Challenge 2025, for PDT Bot
-- **Top 50 Thought Leaders in EdTech**, Thinkers360, 2023 and 2025
+- **Top 50 Thought Leaders in EdTech**, Thinkers360, 2023, 2025 and 2026
 
 ## Tools I build with
 
